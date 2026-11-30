@@ -48,11 +48,28 @@ TRACERTL_EMU_CSRC := \
 # see what is listed below.
 MAKEOVERRIDES :=
 
+# Options that only feed SIM_ARGS in the XiangShan make.  `emu-tracertl` does
+# not forward SIM_ARGS itself (its value contains quotes), so forward these
+# source options instead and let the sub-make derive the flags for its own
+# --target (sim-chirrtl / sim-verilog).
+TRACERTL_FORWARD_VARS = \
+  SIM_MEM_SIZE WITH_ROLLINGDB WITH_RESETGEN DISABLE_PERF DISABLE_ALWAYSDB \
+  RELEASE FPGA WITH_IOMMU FIRRTL_COVER DISABLE_XMR CACHED_PARAM_DISABLE \
+  XSTOP_PREFIX IMSIC_BUS_TYPE DFX SRAM_WITH_CTL ENABLE_NS CHI_ADDR_WIDTH \
+  L2_CACHE_SIZE L3_CACHE_SIZE HART_ID_BITS
+
+# The sim frontend replaces the frontend that feeds the trace-driven IFU, so
+# TraceRTL cannot be combined with it.
+ifneq ($(filter-out 0,$(strip $(ENABLE_SIMFRONTEND))),)
+$(warning TraceRTL: ENABLE_SIMFRONTEND is not supported by the trace build and is ignored)
+endif
+
 XS_ARGS = CONFIG=$(CONFIG) NUM_CORES=$(NUM_CORES) ISSUE=$(ISSUE) \
   $(if $(YAML_CONFIG),YAML_CONFIG=$(YAML_CONFIG)) $(if $(LLC),LLC=$(LLC)) \
   $(if $(ENABLE_XPROP),ENABLE_XPROP=$(ENABLE_XPROP)) \
   WITH_DRAMSIM3=$(WITH_DRAMSIM3) $(if $(DRAMSIM3_HOME),DRAMSIM3_HOME=$(DRAMSIM3_HOME)) \
   WITH_CHISELDB=$(WITH_CHISELDB) WITH_CONSTANTIN=$(WITH_CONSTANTIN) \
+  $(foreach v,$(TRACERTL_FORWARD_VARS),$(if $(strip $($(v))),$(v)=$($(v)))) \
   SIM_ARGS="--trace-rtl $(XS_SIM_ARGS)"
 
 # ChiselDB is always linked: XiangShan's PerfCCT and ChiselDB DPI-C calls are in
