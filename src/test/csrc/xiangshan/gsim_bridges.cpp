@@ -19,10 +19,6 @@
 
 extern "C" {
 WEAK void globalSimNegedge();
-WEAK uint64_t createInstMeta(uint64_t order_id, uint64_t pc, uint64_t instcode);
-WEAK void updateInstPos(uint64_t sn, uint64_t uop_idx, int pos);
-WEAK void updateInstMeta(uint64_t sn, uint64_t uop_idx, uint64_t meta, uint64_t data);
-WEAK void commitInstMeta(uint64_t order_id, uint64_t sn, uint64_t block_size);
 
 WEAK void InstTable0_write(
   uint64_t except_type, uint64_t replay_cnt,
@@ -54,30 +50,6 @@ WEAK void CHILog_write(
 
 void GlobalSimNegedge_DPIC_Helper(uint8_t reset, uint8_t en) {
   if (en && !reset && globalSimNegedge) globalSimNegedge();
-}
-
-void CreateInstMeta_DPIC_Helper(
-  uint8_t reset, uint8_t en, uint64_t &sn,
-  uint64_t order_id, uint64_t pc, uint64_t instcode) {
-  if (reset) sn = 0;
-  else if (en && createInstMeta) sn = createInstMeta(order_id, pc, instcode);
-}
-
-void UpdateInstPos_DPIC_Helper(
-  uint8_t reset, uint8_t en, uint64_t sn, uint64_t uop_idx, uint64_t pos) {
-  if (en && !reset && updateInstPos) updateInstPos(sn, uop_idx, static_cast<int>(pos));
-}
-
-void UpdateInstMeta_DPIC_Helper(
-  uint8_t reset, uint8_t en, uint64_t sn, uint64_t uop_idx,
-  uint64_t meta, uint64_t data) {
-  if (en && !reset && updateInstMeta) updateInstMeta(sn, uop_idx, meta, data);
-}
-
-void CommitInstMeta_DPIC_Helper(
-  uint8_t reset, uint8_t en, uint64_t order_id,
-  uint64_t sn_first, uint64_t block_num_insts) {
-  if (en && !reset && commitInstMeta) commitInstMeta(order_id, sn_first, block_num_insts);
 }
 
 void TLLogWriter(
