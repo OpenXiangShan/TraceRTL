@@ -8,6 +8,7 @@
 # (in place of difftest's emu/main.cpp) and the TraceRTL trace sources.
 #
 #   make MODE=xiangshan SIM=gsim emu        # GSIM (default)
+#   make MODE=xiangshan SIM=grhsim emu      # GRHSIM
 #   make MODE=xiangshan SIM=verilator emu   # Verilator
 #***************************************************************************************
 
@@ -26,7 +27,11 @@ WITH_CHISELDB ?= 0
 WITH_CONSTANTIN ?= 0
 EMU_THREADS ?= 0
 EMU_OPTIMIZE ?= -O3
+# GRHSIM enables waveform/debug reconstruction whenever EMU_TRACE is not 0;
+# gsim only does so when asked, so keep the same no-waveform default.
+EMU_TRACE ?= 0
 GSIM_BIN ?= gsim
+GRHSIM_BIN ?= grhsim
 # extra XiangShan SIM_ARGS, on top of --trace-rtl
 XS_SIM_ARGS ?=
 
@@ -141,6 +146,33 @@ gsim-emu: gsim-model
 	$(MAKE) -C $(DIFFTEST_HOME) emu $(GSIM_DIFFTEST_ARGS)
 
 #---------------------------------------------------------------------------------------
+# GRHSIM: CHIRRTL -> GRHSIM C++ model -> emu
+#---------------------------------------------------------------------------------------
+
+GRHSIM_EMU_BUILD_DIR := $(XS_BUILD_DIR)/grhsim-compile
+GRHSIM_EMU_TARGET := $(GRHSIM_EMU_BUILD_DIR)/emu
+GRHSIM_MODEL_STAMP := $(GRHSIM_EMU_BUILD_DIR)/.tracertl-model
+# GRHSIM reads CHIRRTL through its FIRRTL layers, like XiangShan's
+# --emulator grhsim build in scripts/xiangshan.py.
+GRHSIM_DIFFTEST_ARGS = GRHSIM=1 CHISEL_TARGET=chirrtl GRHSIM_FIRRTL_LAYERS=Verification.Assert GRHSIM_BIN=$(GRHSIM_BIN) $(DIFFTEST_ARGS)
+
+grhsim-rtl:
+	$(call elab-guard,grhsim)
+	$(MAKE) -C $(NOOP_HOME) sim-chirrtl $(XS_ARGS)
+	$(call elab-stamp,grhsim)
+
+grhsim-model: grhsim-rtl stage-csrc
+	@if [ ! -f $(GRHSIM_MODEL_STAMP) ] || [ $(XS_RTL_DIR)/SimTop.fir -nt $(GRHSIM_MODEL_STAMP) ]; then \
+		echo "[TraceRTL] removing stale $(GRHSIM_EMU_BUILD_DIR)"; \
+		rm -rf $(GRHSIM_EMU_BUILD_DIR); \
+	fi
+	$(MAKE) -C $(DIFFTEST_HOME) grhsim-gen-cpp $(GRHSIM_DIFFTEST_ARGS)
+	@touch $(GRHSIM_MODEL_STAMP)
+
+grhsim-emu: grhsim-model
+	$(MAKE) -C $(DIFFTEST_HOME) emu $(GRHSIM_DIFFTEST_ARGS)
+
+#---------------------------------------------------------------------------------------
 # Verilator: SystemVerilog -> Verilator -> emu
 #---------------------------------------------------------------------------------------
 
@@ -160,8 +192,10 @@ ifeq ($(SIM),gsim)
 emu: gsim-emu
 else ifeq ($(SIM),verilator)
 emu: verilator-emu
+else ifeq ($(SIM),grhsim)
+emu: grhsim-emu
 else
-$(error Unsupported SIM=$(SIM), expected gsim or verilator)
+$(error Unsupported SIM=$(SIM), expected gsim, grhsim or verilator)
 endif
 
-.PHONY: stage-csrc gsim-rtl gsim-model gsim-emu verilator-rtl verilator-emu emu
+.PHONY: stage-csrc gsim-rtl gsim-model gsim-emu grhsim-rtl grhsim-model grhsim-emu verilator-rtl verilator-emu emu
